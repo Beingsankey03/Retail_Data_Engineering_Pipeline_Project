@@ -1,0 +1,74 @@
+# =============================================================================
+# dq_rules.yaml  -  data quality rules, defined once and applied by utils/dq_checks.py
+#
+# Check types
+#   not_null     : column must not be null or blank
+#   regex        : column must match `pattern`
+#   range        : numeric column between `min` and `max` (either may be omitted)
+#   in_set       : column value must be one of `values`
+#   not_future   : timestamp/date column must not be later than the current time
+#   ref_exists   : value must exist in `ref_table`.`ref_column` (silver layer)
+#   dedupe       : keep one row per `keys`, latest by `order_by` (not a rejection)
+#
+# Actions
+#   quarantine   : row goes to quarantine_<env>.<entity>_rejected with rule_id + reason
+#   dedupe       : duplicates are removed and counted in ops.table_audit
+#   warn         : row is kept, failure is only counted in ops.dq_results
+#
+# Severity drives alerting: error (counts toward the quarantine rate), warning
+# =============================================================================
+
+version: 1
+
+entities:
+
+  customers:
+    rules:
+      - {id: CUS_001, column: customer_id,   check: not_null, action: quarantine, severity: error,   description: "Customer id is required"}
+      - {id: CUS_002, column: email,         check: regex,    pattern: "^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$", action: quarantine, severity: error, description: "Email must be well formed"}
+      - {id: CUS_003, column: phone,         check: regex,    pattern: "^[6-9][0-9]{9}$", action: quarantine, severity: error, description: "Indian mobile number, 10 digits"}
+      - {id: CUS_004, column: date_of_birth, check: not_future, action: quarantine, severity: error, description: "Date of birth cannot be in the future"}
+      - {id: CUS_005, column: segment,       check: in_set,   values: [Regular, Premium, VIP], action: warn, severity: warning, description: "Unexpected customer segment"}
+      - {id: CUS_006, check: dedupe, keys: [customer_id, updated_at], order_by: updated_at, action: dedupe, severity: warning, description: "Exact duplicate customer change records"}
+
+  products:
+    rules:
+      - {id: PRD_001, column: product_id, check: not_null, action: quarantine, severity: error, description: "Product id is required"}
+      - {id: PRD_002, column: price,      check: range, min: 0.01, max: 1000000, action: quarantine, severity: error, description: "Price must be positive"}
+      - {id: PRD_003, column: category,   check: in_set, values: [Grocery, Electronics, Apparel, "Home & Kitchen", Beauty, Sports], action: warn, severity: warning, description: "Unexpected category"}
+      - {id: PRD_004, check: dedupe, keys: [product_id, updated_at], order_by: updated_at, action: dedupe, severity: warning, description: "Duplicate product records"}
+
+  stores:
+    rules:
+      - {id: STR_001, column: store_id, check: not_null, action: quarantine, severity: error, description: "Store id is required"}
+      - {id: STR_002, column: region,   check: in_set, values: [North, South, East, West, Central], action: warn, severity: warning, description: "Unexpected region"}
+      - {id: STR_003, check: dedupe, keys: [store_id, updated_at], order_by: updated_at, action: dedupe, severity: warning, description: "Duplicate store records"}
+
+  orders:
+    rules:
+      - {id: ORD_001, column: order_id,     check: not_null,   action: quarantine, severity: error, description: "Order id is required"}
+      - {id: ORD_002, column: customer_id,  check: not_null,   action: quarantine, severity: error, description: "Customer id is required"}
+      - {id: ORD_003, column: order_ts,     check: not_future, action: quarantine, severity: error, description: "Order timestamp cannot be in the future"}
+      - {id: ORD_004, column: order_status, check: in_set, values: [Completed, Cancelled, Pending, Returned], action: quarantine, severity: error, description: "Invalid order status"}
+      - {id: ORD_005, column: customer_id,  check: ref_exists, ref_table: customers, ref_column: customer_id, action: quarantine, severity: error, description: "Orphan order: customer not found"}
+      - {id: ORD_006, column: store_id,     check: ref_exists, ref_table: stores, ref_column: store_id, action: quarantine, severity: error, description: "Orphan order: store not found"}
+      - {id: ORD_007, check: dedupe, keys: [order_id], order_by: updated_at, action: dedupe, severity: warning, description: "Duplicate orders; latest updated_at wins"}
+
+  order_items:
+    rules:
+      - {id: ITM_001, column: order_id,     check: not_null, action: quarantine, severity: error, description: "Order id is required"}
+      - {id: ITM_002, column: quantity,     check: range, min: 1, max: 100, action: quarantine, severity: error, description: "Quantity must be 1 to 100 (also catches non-numeric after cast)"}
+      - {id: ITM_003, column: unit_price,   check: range, min: 0.01, action: quarantine, severity: error, description: "Unit price must be positive"}
+      - {id: ITM_004, column: discount_pct, check: range, min: 0, max: 90, action: quarantine, severity: error, description: "Discount must be 0 to 90 percent"}
+      - {id: ITM_005, column: order_id,     check: ref_exists, ref_table: orders, ref_column: order_id, action: quarantine, severity: error, description: "Orphan item: order not found"}
+      - {id: ITM_006, column: product_id,   check: ref_exists, ref_table: products, ref_column: product_id, action: quarantine, severity: error, description: "Orphan item: product not found"}
+      - {id: ITM_007, check: dedupe, keys: [order_id, line_no], order_by: order_id, action: dedupe, severity: warning, description: "Duplicate order lines"}
+
+  payments:
+    rules:
+      - {id: PAY_001, column: payment_id,     check: not_null, action: quarantine, severity: error, description: "Payment id is required"}
+      - {id: PAY_002, column: amount,         check: range, min: 0, action: quarantine, severity: error, description: "Amount cannot be negative"}
+      - {id: PAY_003, column: payment_method, check: in_set, values: [UPI, Card, Cash, NetBanking, Wallet], action: quarantine, severity: error, description: "Invalid payment method"}
+      - {id: PAY_004, column: payment_status, check: in_set, values: [Success, Failed, Pending, Refunded], action: quarantine, severity: error, description: "Invalid payment status"}
+      - {id: PAY_005, column: order_id,       check: ref_exists, ref_table: orders, ref_column: order_id, action: quarantine, severity: error, description: "Orphan payment: order not found"}
+      - {id: PAY_006, check: dedupe, keys: [payment_id], order_by: payment_ts, action: dedupe, severity: warning, description: "Duplicate payments"}

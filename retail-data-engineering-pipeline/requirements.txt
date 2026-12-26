@@ -1,0 +1,8 @@
+# Needed to run the data generator and the tests.
+# Databricks already provides pandas, numpy, PyYAML and pyspark; in a notebook only run:
+#   %pip install faker
+Faker>=24.0
+PyYAML>=6.0
+pandas>=2.0
+numpy>=1.24
+pytest>=8.0

@@ -1,0 +1,50 @@
+# =============================================================================
+# data_generation/config.yaml  -  controls the synthetic data generator
+# Everything is fictional (Faker + random). Emails use reserved example domains.
+# =============================================================================
+
+seed: 42                      # same seed + same dates = same data
+start_date: "2026-12-01"      # day_index 0 (initial load: masters + first orders)
+num_days: 7                   # days created on a fresh run (continuing runs create 1)
+
+# -----------------------------------------------------------------------------
+# Volumes (kept small so everything fits comfortably in the free tier)
+# -----------------------------------------------------------------------------
+volumes:
+  customers: 2000                       # initial customer master
+  products: 300
+  stores: 40                            # plus S000 = online store
+  orders_per_day: 500
+  orders_per_day_variance_pct: 20       # +/- random variation per day
+  max_items_per_order: 5
+  new_customers_per_day: 15
+  customer_changes_per_day_pct: 1.0     # % of customers whose address/phone changes daily
+  new_products_per_day: 2
+  product_price_changes_per_day: 5
+  store_change_every_n_days: 3          # one store changes name/type every N days
+
+# -----------------------------------------------------------------------------
+# Row-level problems injected into each batch (fractions of rows, 0.01 = 1%)
+# Expected counts are written to the batch manifest so you can reconcile them
+# against what Silver quarantines and de-duplicates.
+# -----------------------------------------------------------------------------
+issue_rates:
+  duplicate_rows: 0.010                 # exact duplicates (orders, items, payments, customers)
+  conflicting_duplicates_orders: 0.005  # same order_id, newer updated_at, different status
+  null_keys: 0.004                      # null business keys
+  invalid_values: 0.004                 # per column: bad email, negative qty, future dates, ...
+  orphans: 0.004                        # references to customers/products/orders that do not exist
+  late_arriving_orders: 0.030           # order_ts 1-3 days older than the file date
+  type_drift_bad_values: 0.010          # non-numeric quantities on the type-drift day
+
+# -----------------------------------------------------------------------------
+# Scenario days (0 = start_date). Set to null to switch a scenario off.
+# -----------------------------------------------------------------------------
+scenarios:
+  corrupt_file_day: 2          # extra orders file with a truncated JSON line
+  schema_drift_day: 3          # customers file gains a new column: loyalty_tier
+  type_drift_day: 4            # order_items.quantity arrives as text
+  duplicate_file_day: 5        # orders and payments files re-delivered under new names
+  missing_payments_day: 6      # payments file never arrives (freshness alert test)
+  volume_drop_day: null        # e.g. 5 -> only volume_drop_keep_pct of orders delivered
+  volume_drop_keep_pct: 0.20

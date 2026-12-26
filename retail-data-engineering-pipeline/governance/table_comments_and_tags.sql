@@ -1,0 +1,2 @@
+-- Table/column comments and classification tags
+-- Status: TODO (Phase 8)

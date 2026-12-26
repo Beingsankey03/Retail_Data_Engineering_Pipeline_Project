@@ -1,0 +1,20 @@
+# secrets and credentials - never commit
+.env
+*.pem
+*.key
+secrets*
+*token*
+# local generated data and state
+local/
+*.csv
+*.parquet
+raw/
+meta/
+# python / tooling
+__pycache__/
+.pytest_cache/
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+# keep sample/config yaml and docs
+!config/*.yaml

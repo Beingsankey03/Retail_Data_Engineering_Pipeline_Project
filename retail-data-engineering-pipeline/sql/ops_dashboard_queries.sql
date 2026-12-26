@@ -1,0 +1,2 @@
+-- Pipeline health and DQ scorecard queries
+-- Status: TODO (Phase 6)

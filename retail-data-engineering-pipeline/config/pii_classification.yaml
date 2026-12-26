@@ -1,0 +1,95 @@
+# =============================================================================
+# pii_classification.yaml  -  column-level sensitivity inventory
+#
+# classification : restricted | confidential | internal | public
+# treatment      : how Silver handles the column
+#   vault_only      -> moved to restricted_<env>.customer_pii, removed elsewhere
+#   hash_salted     -> salted SHA-256 kept as a pseudonymous join key
+#   partial_mask    -> only part of the value is kept for display
+#   generalize      -> value replaced by a coarser one (age band, pincode prefix)
+#   suppress        -> not carried beyond Silver
+#   none            -> no special treatment
+# gold_exposure  : what analysts can see in Gold
+#   removed | hashed | masked | generalized | as_is
+#
+# Rule of thumb: raw PII exists ONLY in the restricted schema. Full card
+# numbers are never ingested at all.
+# =============================================================================
+
+version: 1
+
+vault:
+  table: customer_pii            # restricted_<env>.customer_pii
+  key: customer_key              # surrogate key shared with silver.customers
+
+entities:
+
+  customers:
+    table_tags: {domain: customer, contains_pii: "true"}
+    columns:
+      customer_id:       {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is,       notes: "Business key"}
+      first_name:        {classification: restricted, pii: true,  treatment: vault_only,   gold_exposure: removed}
+      last_name:         {classification: restricted, pii: true,  treatment: vault_only,   gold_exposure: removed}
+      email:             {classification: restricted, pii: true,  treatment: hash_salted,  gold_exposure: hashed,      gold_column: email_hash, notes: "Masked display form a***@domain.com available through dynamic view"}
+      phone:             {classification: restricted, pii: true,  treatment: partial_mask, gold_exposure: masked,      gold_column: phone_last4, keep_last: 4}
+      address:           {classification: restricted, pii: true,  treatment: suppress,     gold_exposure: removed}
+      city:              {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is}
+      state:             {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is}
+      pincode:           {classification: confidential, pii: true, treatment: generalize,  gold_exposure: generalized, gold_column: pincode_prefix, keep_first: 3}
+      date_of_birth:     {classification: restricted, pii: true,  treatment: generalize,  gold_exposure: generalized, gold_column: age_band, bands: ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]}
+      segment:           {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is}
+      registration_date: {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is}
+      updated_at:        {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is}
+      loyalty_tier:      {classification: internal,   pii: false, treatment: none,         gold_exposure: as_is,       notes: "Added by deliberate schema drift on one batch"}
+
+  payments:
+    table_tags: {domain: sales, contains_pii: "false"}
+    columns:
+      payment_id:     {classification: internal,     pii: false, treatment: none,     gold_exposure: as_is}
+      order_id:       {classification: internal,     pii: false, treatment: none,     gold_exposure: as_is}
+      payment_method: {classification: internal,     pii: false, treatment: none,     gold_exposure: as_is}
+      amount:         {classification: confidential, pii: false, treatment: none,     gold_exposure: as_is}
+      payment_status: {classification: internal,     pii: false, treatment: none,     gold_exposure: as_is}
+      card_last4:     {classification: confidential, pii: true,  treatment: suppress, gold_exposure: removed, notes: "Last four digits only; full card numbers are never ingested"}
+      payment_ts:     {classification: internal,     pii: false, treatment: none,     gold_exposure: as_is}
+
+  orders:
+    table_tags: {domain: sales, contains_pii: "false"}
+    columns:
+      order_id:     {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      customer_id:  {classification: internal, pii: false, treatment: none, gold_exposure: as_is, notes: "Replaced by customer_key in Gold"}
+      store_id:     {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      order_ts:     {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      order_status: {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      channel:      {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      updated_at:   {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+
+  order_items:
+    table_tags: {domain: sales, contains_pii: "false"}
+    columns:
+      order_id:     {classification: internal,     pii: false, treatment: none, gold_exposure: as_is}
+      line_no:      {classification: internal,     pii: false, treatment: none, gold_exposure: as_is}
+      product_id:   {classification: internal,     pii: false, treatment: none, gold_exposure: as_is}
+      quantity:     {classification: internal,     pii: false, treatment: none, gold_exposure: as_is}
+      unit_price:   {classification: confidential, pii: false, treatment: none, gold_exposure: as_is}
+      discount_pct: {classification: confidential, pii: false, treatment: none, gold_exposure: as_is}
+
+  products:
+    table_tags: {domain: merchandising, contains_pii: "false"}
+    columns:
+      product_id:   {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      product_name: {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      category:     {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      brand:        {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      price:        {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      updated_at:   {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+
+  stores:
+    table_tags: {domain: operations, contains_pii: "false"}
+    columns:
+      store_id:   {classification: internal, pii: false, treatment: none, gold_exposure: as_is}
+      store_name: {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      city:       {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      region:     {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      store_type: {classification: public,   pii: false, treatment: none, gold_exposure: as_is}
+      updated_at: {classification: internal, pii: false, treatment: none, gold_exposure: as_is}

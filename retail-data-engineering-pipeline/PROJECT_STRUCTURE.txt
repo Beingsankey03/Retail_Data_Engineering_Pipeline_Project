@@ -1,0 +1,95 @@
+retail-data-engineering-pipeline/  (skeleton before data generation)
+[done] = finished file, [placeholder] = empty stub to be built in the phase noted inside it
+
+.gitignore   [done]
+README.md   [done]
+requirements.txt   [done]
+ci/
+  github_actions_tests.yml   [placeholder]
+config/
+  dq_rules.yaml   [done]
+  pii_classification.yaml   [done]
+  pipeline_config.yaml   [done]
+data_generation/
+  __init__.py   [done]
+  config.yaml   [done]
+  generate_retail_data.py   [done]
+  inject_data_issues.py   [done]
+docs/
+  BUSINESS_CASE_AND_PRODUCTION_DESIGN.md   [done]
+  architecture.md   [placeholder]
+  design_decisions.md   [placeholder]
+  performance_results.md   [placeholder]
+  runbook.md   [placeholder]
+  screenshots/
+    .gitkeep   [done]
+governance/
+  data_contracts.md   [placeholder]
+  data_dictionary.md   [placeholder]
+  retention_policy.md   [placeholder]
+  table_comments_and_tags.sql   [placeholder]
+notebooks/
+  00_setup/
+    00_create_catalog_schemas_volumes.py   [placeholder]
+    01_create_ops_tables.py   [placeholder]
+  01_bronze/
+    01_bronze_customers.py   [placeholder]
+    02_bronze_products.py   [placeholder]
+    03_bronze_stores.py   [placeholder]
+    04_bronze_orders.py   [placeholder]
+    05_bronze_order_items.py   [placeholder]
+    06_bronze_payments.py   [placeholder]
+  02_silver/
+    01_silver_customers_scd2_pii_split.py   [placeholder]
+    02_silver_products.py   [placeholder]
+    03_silver_stores.py   [placeholder]
+    04_silver_orders.py   [placeholder]
+    05_silver_order_items.py   [placeholder]
+    06_silver_payments.py   [placeholder]
+  03_gold/
+    01_dim_customer.py   [placeholder]
+    02_dim_product.py   [placeholder]
+    03_dim_store.py   [placeholder]
+    04_dim_date.py   [placeholder]
+    05_fact_sales.py   [placeholder]
+    06_agg_daily_store_sales.py   [placeholder]
+  04_maintenance/
+    optimize_and_vacuum.py   [placeholder]
+    restore_demo.py   [placeholder]
+  05_operations/
+    backfill.py   [placeholder]
+    erasure_request.py   [placeholder]
+    freshness_and_anomaly_checks.py   [placeholder]
+    quarantine_replay.py   [placeholder]
+    reconciliation_checks.py   [placeholder]
+  06_demo_scenarios/
+    01_duplicate_file.py   [placeholder]
+    02_late_arriving_orders.py   [placeholder]
+    03_scd2_address_change.py   [placeholder]
+    04_schema_drift.py   [placeholder]
+    05_type_drift.py   [placeholder]
+    06_corrupt_file.py   [placeholder]
+    07_missing_source_file.py   [placeholder]
+    08_bad_update_and_restore.py   [placeholder]
+security/
+  access_matrix.md   [placeholder]
+  grants.sql   [placeholder]
+  masking_views_or_policies.sql   [placeholder]
+sql/
+  analytics_queries.sql   [placeholder]
+  ops_dashboard_queries.sql   [placeholder]
+  performance_benchmarks.sql   [placeholder]
+  validation_queries.sql   [placeholder]
+tests/
+  test_dq_checks.py   [placeholder]
+  test_integration_expected_output.py   [placeholder]
+  test_masking.py   [placeholder]
+  test_scd2.py   [placeholder]
+utils/
+  audit_logging.py   [placeholder]
+  common.py   [placeholder]
+  dq_checks.py   [placeholder]
+  masking.py   [placeholder]
+  scd2.py   [placeholder]
+workflows/
+  retail_pipeline_job.json   [placeholder]

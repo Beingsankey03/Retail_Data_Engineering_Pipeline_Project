@@ -1,0 +1,153 @@
+# =============================================================================
+# pipeline_config.yaml  -  single source of truth for paths, thresholds, tables
+# No notebook should hard-code a table name or path; read it from here.
+# The active environment is chosen with the ENV job/notebook parameter.
+# =============================================================================
+
+project: retail-data-engineering-pipeline
+default_env: dev
+
+# Catalog: on Databricks Free Edition this is usually "workspace".
+# Check Catalog Explorer and change it here if yours is different.
+catalog: workspace
+
+# -----------------------------------------------------------------------------
+# Schemas: <layer>_<env>  e.g. bronze_dev, silver_test, gold_prod
+# -----------------------------------------------------------------------------
+schemas:
+  layers: [landing, bronze, silver, gold, quarantine, restricted, ops]
+  pattern: "{layer}_{env}"
+
+# -----------------------------------------------------------------------------
+# Volumes and paths  ({catalog} and {env} are filled in at runtime)
+#   raw  : source files land here (Auto Loader reads this)
+#   meta : checkpoints, inferred schemas, generator state, run manifests
+# Create once per env:
+#   CREATE VOLUME IF NOT EXISTS landing_dev.raw;
+#   CREATE VOLUME IF NOT EXISTS landing_dev.meta;
+# -----------------------------------------------------------------------------
+paths:
+  landing_raw: "/Volumes/{catalog}/landing_{env}/raw"
+  meta: "/Volumes/{catalog}/landing_{env}/meta"
+  checkpoints_subdir: "checkpoints"
+  schemas_subdir: "schemas"
+
+# -----------------------------------------------------------------------------
+# Entities: format, business key, and table names per layer
+# -----------------------------------------------------------------------------
+entities:
+  customers:
+    source_system: crm
+    format: csv
+    business_key: [customer_id]
+    order_by: updated_at
+    bronze_table: crm_customers
+    silver_table: customers
+    scd_type: 2
+  products:
+    source_system: erp
+    format: csv
+    business_key: [product_id]
+    order_by: updated_at
+    bronze_table: erp_products
+    silver_table: products
+    scd_type: 1
+  stores:
+    source_system: erp
+    format: csv
+    business_key: [store_id]
+    order_by: updated_at
+    bronze_table: erp_stores
+    silver_table: stores
+    scd_type: 1
+  orders:
+    source_system: pos
+    format: json
+    business_key: [order_id]
+    order_by: updated_at
+    bronze_table: pos_orders
+    silver_table: orders
+  order_items:
+    source_system: pos
+    format: json
+    business_key: [order_id, line_no]
+    order_by: order_id
+    bronze_table: pos_order_items
+    silver_table: order_items
+  payments:
+    source_system: gateway
+    format: csv
+    business_key: [payment_id]
+    order_by: payment_ts
+    bronze_table: gateway_payments
+    silver_table: payments
+
+# -----------------------------------------------------------------------------
+# Thresholds used by the quality, reconciliation and alerting checks
+# -----------------------------------------------------------------------------
+thresholds:
+  quarantine_rate_warn: 0.02      # warn if more than 2% of a batch is quarantined
+  quarantine_rate_fail: 0.10      # fail the run above 10%
+  duplicate_rate_warn: 0.05
+  volume_anomaly_pct: 50          # alert if row count deviates >50% from trailing average
+  volume_baseline_days: 7
+  freshness_max_delay_hours: 24
+  reconciliation_tolerance_rows: 0
+
+# Late-arriving data: Silver/Gold recompute order dates within this window
+late_data_window_days: 3
+
+# -----------------------------------------------------------------------------
+# Delta table properties applied when tables are created
+# -----------------------------------------------------------------------------
+table_properties:
+  bronze:
+    delta.autoOptimize.optimizeWrite: "true"
+    delta.autoOptimize.autoCompact: "true"
+    delta.enableChangeDataFeed: "true"
+  silver:
+    delta.autoOptimize.optimizeWrite: "true"
+    delta.autoOptimize.autoCompact: "true"
+    delta.enableChangeDataFeed: "true"
+  gold:
+    delta.autoOptimize.optimizeWrite: "true"
+    delta.autoOptimize.autoCompact: "true"
+
+# Clustering columns for Gold (liquid clustering or Z-ORDER)
+clustering:
+  fact_sales: [date_key, store_key]
+
+# -----------------------------------------------------------------------------
+# Retention (days). Time travel keeps old file versions until VACUUM runs.
+# -----------------------------------------------------------------------------
+retention:
+  landing_files_days: 90
+  bronze_months: 13
+  quarantine_months: 6
+  delta_log_days: 30
+  deleted_file_days: 30
+
+# -----------------------------------------------------------------------------
+# Masking / secrets. NEVER put real secrets in this file or in Git.
+# The salt is read from a Databricks secret if available, otherwise from an
+# environment variable. The dev fallback is for synthetic data only.
+# -----------------------------------------------------------------------------
+masking:
+  secret_scope: retail
+  secret_key: hash_salt
+  env_var: RETAIL_HASH_SALT
+  allow_dev_fallback_salt: true   # only honoured when ENV = dev
+
+# -----------------------------------------------------------------------------
+# Environment overrides (merged over the values above at runtime)
+# -----------------------------------------------------------------------------
+environments:
+  dev:
+    thresholds:
+      quarantine_rate_fail: 0.25     # synthetic data has deliberate bad rows
+  test:
+    thresholds:
+      quarantine_rate_fail: 0.25
+  prod:
+    thresholds:
+      quarantine_rate_fail: 0.10

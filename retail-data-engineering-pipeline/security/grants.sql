@@ -1,0 +1,2 @@
+-- GRANT statements per role and layer
+-- Status: TODO (Phase 8)
